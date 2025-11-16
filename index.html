@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Szkolny Dziennik - VULCAN PRO</title>
+<style>
+:root{
+  --bg:#eef6ff; --panel:#ffffff; --accent:#0b4fa8; --muted:#6b7a8a; --card-shadow: 0 6px 18px rgba(30,50,80,0.06);
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,Segoe UI,Arial;background:var(--bg);color:#122}
+.header{background:linear-gradient(90deg,var(--accent),#0b66c2);color:#fff;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.header .title{font-weight:700}
+.container{display:flex;min-height:calc(100vh - 64px)}
+.sidebar{width:260px;background:var(--accent);color:#fff;padding:14px;overflow:auto}
+.sidebar h3{margin:6px 0 12px;font-size:16px}
+.lesson{background:rgba(255,255,255,0.06);padding:8px;border-radius:8px;margin-bottom:8px;cursor:pointer}
+.lesson:hover{background:rgba(255,255,255,0.12)}
+.side-controls{margin-top:12px}
+.side-controls input{width:100%;padding:8px;border-radius:8px;border:0;margin-bottom:6px}
+.side-controls button{width:100%;padding:8px;border-radius:8px;border:0;background:#fff;color:var(--accent);font-weight:700;cursor:pointer}
+.content{flex:1;padding:18px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tabs{margin-top:12px}
+.tab-btn{background:#dbeeff;border:0;padding:8px 10px;border-radius:8px;margin-right:8px;cursor:pointer}
+.tab-btn.active{background:var(--accent);color:#fff}
+.card{background:var(--panel);padding:14px;border-radius:12px;box-shadow:var(--card-shadow);margin-top:12px}
+.row{display:flex;gap:12px}
+.col{flex:1}
+input,select,textarea{padding:8px;border-radius:8px;border:1px solid #e6f0fb;width:100%}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{border:1px solid #eef6ff;padding:8px;text-align:left}
+.small{color:var(--muted);font-size:13px}
+.footer{padding:10px;text-align:center;color:var(--muted)}
+
+/* admin panel */
+.admin-list{max-height:300px;overflow:auto}
+
+/* profile */
+.profile{display:flex;gap:12px;align-items:center}
+
+/* responsive */
+@media(max-width:900px){
+  .sidebar{display:none;position:fixed;left:-100%;top:64px;z-index:30;width:240px}
+  .sidebar.show{left:0}
+  .container{flex-direction:column}
+}
+.dark{--bg:#0f1720;--panel:#0b1220;--accent:#0b66c2;color:#e6eef9}
+</style>
+</head>
+<body>
+  <div class="header">
+    <div class="title">📘 Szkolny Dziennik — VULCAN PRO</div>
+    <div>
+      <button id="toggleSidebar" style="padding:8px;border-radius:8px;border:0;background:#fff;color:var(--accent);cursor:pointer">Menu</button>
+      <button id="themeToggle" style="padding:8px;border-radius:8px;border:0;background:transparent;color:#fff;cursor:pointer">Tryb</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <aside class="sidebar" id="sidebar">
+      <h3>Plan lekcji / Lekcje</h3>
+      <div id="lessonsList"></div>
+      <div class="side-controls card" style="margin-top:12px">
+        <input id="newLesson" placeholder="Nowa lekcja (np. Matematyka - 2025-11-17)">
+        <button id="addLessonBtn">+ Dodaj lekcję</button>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h4>Uczniowie</h4>
+        <div id="studentsList" class="small"></div>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="topbar">
+        <div>
+          <div class="small" id="currentUserDisplay">Zalogowany: —</div>
+          <h2 id="currentLessonTitle">Wybierz lekcję</h2>
+        </div>
+        <div class="small">
+          <button id="logoutBtn" style="padding:8px;border-radius:8px;border:0;background:var(--accent);color:#fff;cursor:pointer">Wyloguj</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="opis">Opis lekcji</button>
+        <button class="tab-btn" data-tab="frekwencja">Frekwencja</button>
+        <button class="tab-btn" data-tab="oceny">Oceny</button>
+        <button class="tab-btn" data-tab="uwagi">Uwagi</button>
+        <button class="tab-btn" data-tab="zadanie">Zadanie domowe</button>
+        <button class="tab-btn" data-tab="material">Materiały</button>
+        <button class="tab-btn" data-tab="plan">Plan tygodniowy</button>
+      </div>
+
+      <!-- CONTENT PANES -->
+      <section id="opis" class="card tab-content">
+        <h3>Opis lekcji</h3>
+        <textarea id="opisInput" rows="4"></textarea><br>
+        <div class="small">Edytowalne tylko dla nauczyciela/admina</div>
+        <button id="saveOpis" style="margin-top:8px">Zapisz opis</button>
+      </section>
+
+      <section id="frekwencja" class="card tab-content hidden">
+        <h3>Frekwencja</h3>
+        <div class="row">
+          <div class="col">
+            <select id="studentSelectFrew"></select>
+          </div>
+          <div style="width:160px">
+            <select id="statusSelect"><option>Obecny</option><option>Nieobecny</option><option>Spóźniony</option></select>
+          </div>
+        </div>
+        <button id="addFrekw" style="margin-top:8px">Zapisz frekwencję</button>
+        <div id="frekwList" style="margin-top:12px"></div>
+      </section>
+
+      <section id="oceny" class="card tab-content hidden">
+        <h3>Oceny</h3>
+        <div class="row">
+          <div class="col"><select id="studentSelectGrade"></select></div>
+          <div style="width:120px"><input id="gradeInput" placeholder="Ocena"></div>
+        </div>
+        <button id="addGradeBtn" style="margin-top:8px">Dodaj ocenę</button>
+        <div id="gradesList" style="margin-top:12px"></div>
+      </section>
+
+      <section id="uwagi" class="card tab-content hidden">
+        <h3>Uwagi</h3>
+        <textarea id="noteInput" rows="3"></textarea><br>
+        <button id="addNoteBtn">Dodaj uwagę</button>
+        <div id="notesList" style="margin-top:12px"></div>
+      </section>
+
+      <section id="zadanie" class="card tab-content hidden">
+        <h3>Zadanie domowe</h3>
+        <textarea id="taskInput" rows="3"></textarea><br>
+        <button id="saveTaskBtn">Zapisz zadanie</button>
+        <div id="taskView" style="margin-top:12px"></div>
+      </section>
+
+      <section id="material" class="card tab-content hidden">
+        <h3>Materiały</h3>
+        <textarea id="materialInput" rows="3"></textarea><br>
+        <button id="saveMaterialBtn">Zapisz materiały</button>
+        <div id="materialView" style="margin-top:12px"></div>
+      </section>
+
+      <section id="plan" class="card tab-content hidden">
+        <h3>Plan tygodniowy</h3>
+        <table id="planTable">
+          <thead><tr><th>Dzień</th><th>Godz. 1</th><th>Godz. 2</th><th>Godz. 3</th><th>Godz. 4</th></tr></thead>
+          <tbody>
+            <tr><td>Poniedziałek</td><td id="p1"></td><td id="p2"></td><td id="p3"></td><td id="p4"></td></tr>
+            <tr><td>Wtorek</td><td id="t1"></td><td id="t2"></td><td id="t3"></td><td id="t4"></td></tr>
+            <tr><td>Środa</td><td id="w1"></td><td id="w2"></td><td id="w3"></td><td id="w4"></td></tr>
+            <tr><td>Czwartek</td><td id="c1"></td><td id="c2"></td><td id="c3"></td><td id="c4"></td></tr>
+            <tr><td>Piątek</td><td id="pi1"></td><td id="pi2"></td><td id="pi3"></td><td id="pi4"></td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:8px">
+          <textarea id="planEdit" rows="3" placeholder="Wpisz plan jako: Poniedziałek: Matematyka; Wtorek: Polski;"></textarea><br>
+          <button id="savePlanBtn">Zapisz plan</button>
+        </div>
+      </section>
+
+      <div class="card" id="adminPanel" style="margin-top:18px;display:none">
+        <h3>Panel administracyjny</h3>
+        <div class="admin-list" id="usersList"></div>
+        <div style="margin-top:8px">
+          <input id="newUserLogin" placeholder="login"><input id="newUserPass" placeholder="hasło" style="margin-top:6px">
+          <select id="newUserRole"><option value="uczen">uczen</option><option value="nauczyciel">nauczyciel</option><option value="admin">admin</option></select>
+          <button id="addUserBtn">Dodaj użytkownika</button>
+        </div>
+      </div>
+
+      <div class="footer">Szkolny Dziennik — lokalna wersja VULCAN PRO</div>
+    </main>
+  </div>
+
+<script>
+// Roles & default users
+let users = JSON.parse(localStorage.getItem('szd_users') || 'null');
+if(!users){
+  users = { 'admin':{pass:'admin123',role:'admin'}, 'nauczyciel':{pass:'1234',role:'nauczyciel'}, 'wiki':{pass:'wikunia123',role:'uczen'}, 'nikola':{pass:'nikola123',role:'uczen'} };
+  localStorage.setItem('szd_users', JSON.stringify(users));
+}
+
+// students list (seed)
+let students = JSON.parse(localStorage.getItem('szd_students') || 'null');
+if(!students){ students = ['Wiki','Nikola']; localStorage.setItem('szd_students', JSON.stringify(students)); }
+
+// lessons data structure: array of lesson names
+let lessons = JSON.parse(localStorage.getItem('szd_lessons') || 'null');
+if(!lessons){
+  lessons = ['Matematyka - 2025-11-17','Historia - 2025-11-18'];
+  localStorage.setItem('szd_lessons', JSON.stringify(lessons));
+}
+
+// per-lesson storage for opis, frekwencja, oceny, uwagi, zadania, material
+function saveLessons(){ localStorage.setItem('szd_lessons', JSON.stringify(lessons)); }
+function escape(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
+
+// UI refs
+const lessonsList = document.getElementById('lessonsList');
+const studentsList = document.getElementById('studentsList');
+const studentSelectFrew = document.getElementById('studentSelectFrew');
+const studentSelectGrade = document.getElementById('studentSelectGrade');
+
+function renderStudents(){
+  studentsList.innerHTML = students.map(s=>`<div>${escape(s)}</div>`).join('');
+  studentSelectFrew.innerHTML = students.map(s=>`<option>${escape(s)}</option>`).join('');
+  studentSelectGrade.innerHTML = students.map(s=>`<option>${escape(s)}</option>`).join('');
+}
+renderStudents();
+
+function renderLessons(){
+  lessonsList.innerHTML='';
+  lessons.forEach(l=>{
+    const d = document.createElement('div'); d.className='lesson'; d.innerText=l;
+    d.onclick = ()=>selectLesson(l);
+    lessonsList.appendChild(d);
+  });
+}
+renderLessons();
+
+document.getElementById('addLessonBtn').onclick = ()=>{
+  const name = document.getElementById('newLesson').value.trim();
+  if(!name) return alert('Podaj nazwę lekcji');
+  lessons.push(name); saveLessons(); renderLessons(); document.getElementById('newLesson').value='';
+};
+
+// session
+let session = JSON.parse(localStorage.getItem('szd_session') || 'null');
+function loginUser_manual(login, pass){
+  const u = JSON.parse(localStorage.getItem('szd_users'));
+  if(u[login] && u[login].pass === pass){
+    session = { user: login, role: u[login].role }; localStorage.setItem('szd_session', JSON.stringify(session));
+    afterLogin(); return true;
+  }
+  return false;
+}
+
+function loginUser(){
+  const l = document.getElementById('login').value.trim();
+  const p = document.getElementById('password').value.trim();
+  if(loginUser_manual(l,p)){
+    document.getElementById('loginPage').style.display='none';
+    document.getElementById('main').style.display='block';
+  } else { document.getElementById('loginError').innerText='Błędne dane'; }
+}
+function afterLogin(){
+  const u = JSON.parse(localStorage.getItem('szd_session'));
+  document.getElementById('currentUserDisplay').innerText = 'Zalogowany: ' + u.user + ' (' + u.role + ')';
+  // show admin panel if admin
+  if(u.role === 'admin') document.getElementById('adminPanel').style.display='block';
+}
+
+// load lesson data
+let currentLesson = localStorage.getItem('szd_currentLesson') || null;
+function selectLesson(name){
+  currentLesson = name; localStorage.setItem('szd_currentLesson', name);
+  document.getElementById('currentLessonTitle').innerText = name;
+  // load per-lesson data
+  document.getElementById('opisInput').value = localStorage.getItem(name + '_opis') || '';
+  document.getElementById('taskInput').value = localStorage.getItem(name + '_zadanie') || '';
+  document.getElementById('materialInput').value = localStorage.getItem(name + '_material') || '';
+  // tables
+  document.getElementById('frekwList').innerHTML = localStorage.getItem(name + '_frekw_html') || '<div class="small">Brak zapisów</div>';
+  document.getElementById('gradesList').innerHTML = localStorage.getItem(name + '_grades_html') || '<div class="small">Brak ocen</div>';
+  document.getElementById('notesList').innerHTML = localStorage.getItem(name + '_notes_html') || '<div class="small">Brak uwag</div>';
+  document.getElementById('taskView').innerHTML = localStorage.getItem(name + '_zadanie') || '<div class="small">Brak zadania</div>';
+  document.getElementById('materialView').innerHTML = localStorage.getItem(name + '_material') || '<div class="small">Brak materiałów</div>';
+  // plan
+  document.getElementById('planEdit').value = localStorage.getItem('szd_plan_text') || '';
+  document.getElementById('planView').innerText = localStorage.getItem('szd_plan_text') || '';
+  // ensure role-based UI
+  applyRoleUI();
+}
+
+function applyRoleUI(){
+  const sess = JSON.parse(localStorage.getItem('szd_session') || 'null');
+  const role = sess ? sess.role : null;
+  // only teacher/admin can edit buttons
+  const editAllowed = (role === 'nauczyciel' || role === 'admin');
+  // show/hide save buttons
+  document.getElementById('saveOpis').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('addFrekw').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('addGradeBtn').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('addNoteBtn').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('saveTaskBtn').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('saveMaterialBtn').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('savePlanBtn').style.display = editAllowed ? 'inline-block' : 'none';
+  document.getElementById('addLessonBtn').style.display = editAllowed ? 'block' : 'none';
+  document.getElementById('newLesson').style.display = editAllowed ? 'block' : 'none';
+  // admin panel visibility handled elsewhere
+}
+
+document.getElementById('saveOpis').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  localStorage.setItem(currentLesson + '_opis', document.getElementById('opisInput').value);
+  alert('Opis zapisany');
+};
+document.getElementById('saveTaskBtn').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  localStorage.setItem(currentLesson + '_zadanie', document.getElementById('taskInput').value);
+  localStorage.setItem(currentLesson + '_zadanie', document.getElementById('taskInput').value);
+  document.getElementById('taskView').innerText = document.getElementById('taskInput').value;
+  alert('Zadanie zapisane');
+};
+document.getElementById('saveMaterialBtn').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  localStorage.setItem(currentLesson + '_material', document.getElementById('materialInput').value);
+  document.getElementById('materialView').innerText = document.getElementById('materialInput').value;
+  alert('Materiały zapisane');
+};
+
+// frekwencja
+document.getElementById('addFrekw').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  const s = document.getElementById('studentSelectFrew').value;
+  const st = document.getElementById('statusSelect').value;
+  let html = localStorage.getItem(currentLesson + '_frekw_html') || '';
+  html += `<div><strong>${escape(s)}</strong>: ${escape(st)}</div>`;
+  localStorage.setItem(currentLesson + '_frekw_html', html);
+  document.getElementById('frekwList').innerHTML = html;
+};
+
+// oceny
+document.getElementById('addGradeBtn').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  const s = document.getElementById('studentSelectGrade').value;
+  const g = document.getElementById('gradeInput').value.trim();
+  if(!g) return alert('Wpisz ocenę');
+  let html = localStorage.getItem(currentLesson + '_grades_html') || '';
+  html += `<div><strong>${escape(s)}</strong>: ${escape(g)}</div>`;
+  localStorage.setItem(currentLesson + '_grades_html', html);
+  document.getElementById('gradesList').innerHTML = html;
+};
+
+// uwagi
+document.getElementById('addNoteBtn').onclick = ()=>{
+  if(!currentLesson) return alert('Wybierz lekcję');
+  const t = document.getElementById('noteInput').value.trim();
+  if(!t) return alert('Wpisz uwagę');
+  let html = localStorage.getItem(currentLesson + '_notes_html') || '';
+  html += `<div><strong>${escape(JSON.parse(localStorage.getItem('szd_session')||'{}').user||'')}</strong>: ${escape(t)}</div>`;
+  localStorage.setItem(currentLesson + '_notes_html', html);
+  document.getElementById('notesList').innerHTML = html;
+  document.getElementById('noteInput').value='';
+};
+
+// plan save
+document.getElementById('savePlanBtn').onclick = ()=>{
+  localStorage.setItem('szd_plan_text', document.getElementById('planEdit').value);
+  document.getElementById('planView').innerText = document.getElementById('planEdit').value;
+  alert('Plan zapisany');
+};
+
+// admin: users list and add user
+function renderUsers(){
+  const u = JSON.parse(localStorage.getItem('szd_users'));
+  const out = Object.keys(u).map(k=>`<div><strong>${k}</strong> (${u[k].role})</div>`).join('');
+  document.getElementById('usersList').innerHTML = out;
+}
+document.getElementById('addUserBtn').onclick = ()=>{
+  const login = document.getElementById('newUserLogin').value.trim();
+  const pass = document.getElementById('newUserPass').value.trim();
+  const role = document.getElementById('newUserRole').value;
+  if(!login||!pass) return alert('Wypełnij dane');
+  const u = JSON.parse(localStorage.getItem('szd_users'));
+  u[login] = {pass:pass,role:role};
+  localStorage.setItem('szd_users', JSON.stringify(u));
+  renderUsers(); alert('Użytkownik dodany');
+};
+
+// theme toggle & sidebar toggle
+document.getElementById('toggleSidebar').onclick = ()=> document.getElementById('sidebar').classList.toggle('show');
+document.getElementById('themeToggle').onclick = ()=> document.body.classList.toggle('dark');
+
+// tab nav
+document.querySelectorAll('.tab-btn').forEach(b=> b.onclick = ()=>{
+  document.querySelectorAll('.tab-btn').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('.tab-content').forEach(t=>t.classList.add('hidden'));
+  document.getElementById(b.dataset.tab).classList.remove('hidden');
+});
+
+// load initial state
+renderLessons();
+renderStudents();
+renderUsers();
+if(localStorage.getItem('szd_currentLesson')) selectLesson(localStorage.getItem('szd_currentLesson'));
+if(localStorage.getItem('szd_session')) afterLogin();
+</script>
+</body>
+</html>
